@@ -15,17 +15,19 @@ type AuthContextValue = {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string) => Promise<string>
-  completeOnboarding: () => void
+  setSessionUser: (dto: AuthUserDto) => void
   logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function toAuthUser(dto: AuthUserDto): AuthUser {
+  const businessId = dto.businessId ?? null
   return {
     id: dto.id,
     email: dto.email,
-    onboardingComplete: true,
+    businessId,
+    onboardingComplete: Boolean(dto.onboardingComplete ?? businessId),
   }
 }
 
@@ -51,6 +53,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const setSessionUser = useCallback((dto: AuthUserDto) => {
+    setUser(toAuthUser(dto))
+  }, [])
+
   const login = useCallback(async (email: string, password: string) => {
     const response = await authApi.login({ email, password })
     setUser(toAuthUser(response.data.user))
@@ -59,10 +65,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (email: string, password: string) => {
     const response = await authApi.register({ email, password })
     return response.data.message ?? 'Account created. You can log in now.'
-  }, [])
-
-  const completeOnboarding = useCallback(() => {
-    setUser((current) => (current ? { ...current, onboardingComplete: true } : current))
   }, [])
 
   const logout = useCallback(async () => {
@@ -74,8 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, login, register, completeOnboarding, logout }),
-    [user, loading, login, register, completeOnboarding, logout],
+    () => ({ user, loading, login, register, setSessionUser, logout }),
+    [user, loading, login, register, setSessionUser, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

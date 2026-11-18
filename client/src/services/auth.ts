@@ -6,6 +6,7 @@ export type AuthUserDto = {
   emailVerified: boolean
   role: 'owner'
   businessId: string | null
+  onboardingComplete?: boolean
 }
 
 export type AuthResponse = {

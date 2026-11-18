@@ -1,65 +1,40 @@
 import { Mail, Phone, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { getApiErrorMessage } from '@/services/http'
+import { tenantApi } from '@/services/tenant'
+import type { Conversation } from '@/types/tenant'
 
-const tabs = ['All', 'Calls', 'Messages', 'Emails'] as const
+const tabs = ['All', 'web', 'phone', 'email'] as const
 
-const conversations = [
-  {
-    name: 'Sarah Jenkins',
-    preview: "I'd like to book a room for two nights starting Friday.",
-    time: '10:24 AM',
-    channel: 'Calls',
-    handover: false,
-  },
-  {
-    name: 'Mark Thompson',
-    preview: "The AI couldn't answer my question about the local parking policy.",
-    time: '09:15 AM',
-    channel: 'Calls',
-    handover: true,
-  },
-  {
-    name: 'Elena Rodriguez',
-    preview: 'Confirmation of my dinner reservation at 7PM tonight.',
-    time: 'Yesterday',
-    channel: 'Emails',
-    handover: false,
-  },
-  {
-    name: 'Hotel Guest #402',
-    preview: 'Requesting extra towels for room 402 please.',
-    time: 'Yesterday',
-    channel: 'Calls',
-    handover: false,
-  },
-  {
-    name: 'David Chen',
-    preview: 'Do you have any vegan options available on the lunch menu?',
-    time: '2 days ago',
-    channel: 'Calls',
-    handover: false,
-  },
-  {
-    name: 'Support Ticket #882',
-    preview: 'Escalating query regarding corporate booking rates.',
-    time: '2 days ago',
-    channel: 'Emails',
-    handover: true,
-  },
-]
+function channelLabel(channel: Conversation['channel']) {
+  if (channel === 'email') return 'Emails'
+  if (channel === 'phone') return 'Calls'
+  return 'Messages'
+}
 
 export function ConversationsPage() {
   const [tab, setTab] = useState<(typeof tabs)[number]>('All')
   const [query, setQuery] = useState('')
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    tenantApi
+      .conversations()
+      .then((response) => setConversations(response.data.conversations))
+      .catch((loadError) => setError(getApiErrorMessage(loadError, 'Could not load conversations')))
+  }, [])
 
   const visible = useMemo(() => {
     return conversations.filter((item) => {
       const matchTab = tab === 'All' || item.channel === tab
-      const matchQuery = `${item.name} ${item.preview}`.toLowerCase().includes(query.toLowerCase())
+      const matchQuery = `${item.visitorName} ${item.lastMessage}`
+        .toLowerCase()
+        .includes(query.toLowerCase())
       return matchTab && matchQuery
     })
-  }, [tab, query])
+  }, [conversations, tab, query])
 
   return (
     <div className="space-y-5">
@@ -89,22 +64,21 @@ export function ConversationsPage() {
               tab === item ? 'bg-zinc-300 text-theo-ink' : 'text-theo-muted',
             )}
           >
-            {item}
+            {item === 'All' ? 'All' : channelLabel(item)}
           </button>
         ))}
       </div>
+
+      {error ? <p className="text-sm text-red-500">{error}</p> : null}
 
       <div>
         <h2 className="mb-3 text-sm font-medium text-theo-muted">Recent Activity</h2>
         <ul className="space-y-3">
           {visible.map((item) => (
-            <li key={item.name}>
-              <button
-                type="button"
-                className="flex w-full items-start gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm"
-              >
+            <li key={item.id}>
+              <div className="flex w-full items-start gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#efeef3] text-theo-muted">
-                  {item.channel === 'Emails' ? (
+                  {item.channel === 'email' ? (
                     <Mail className="h-4 w-4" />
                   ) : (
                     <Phone className="h-4 w-4" />
@@ -112,15 +86,18 @@ export function ConversationsPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold">{item.name}</p>
-                    <span className="shrink-0 text-xs text-theo-muted">{item.time}</span>
+                    <p className="font-semibold">{item.visitorName || 'Website visitor'}</p>
+                    <span className="shrink-0 text-xs text-theo-muted">
+                      {item.lastMessageAt
+                        ? new Date(item.lastMessageAt).toLocaleString()
+                        : ''}
+                    </span>
                   </div>
-                  {item.handover ? (
-                    <p className="mt-1 text-[11px] font-medium text-rose-500">Human Handover</p>
-                  ) : null}
-                  <p className="mt-1 truncate text-sm text-theo-muted">{item.preview}</p>
+                  <p className="mt-1 truncate text-sm text-theo-muted">
+                    {item.lastMessage || 'No messages yet'}
+                  </p>
                 </div>
-              </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -1,53 +1,79 @@
+import { useEffect, useState } from 'react'
 import { Notice } from '@/components/ui/Notice'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { getApiErrorMessage } from '@/services/http'
+import { tenantApi } from '@/services/tenant'
+import type { Business } from '@/types/tenant'
 
 export function BusinessSettingsPage() {
+  const [business, setBusiness] = useState<Business | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    tenantApi
+      .getBusiness()
+      .then((response) => setBusiness(response.data.business))
+      .catch((loadError) => setError(getApiErrorMessage(loadError, 'Could not load business')))
+  }, [])
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setSaving(true)
+    setError(null)
+    setStatus(null)
+    try {
+      const response = await tenantApi.updateBusiness({
+        name: String(form.get('name') ?? ''),
+        location: String(form.get('location') ?? ''),
+        contactEmail: String(form.get('contactEmail') ?? ''),
+        phone: String(form.get('phone') ?? ''),
+        hours: String(form.get('hours') ?? ''),
+      })
+      setBusiness(response.data.business)
+      setStatus('Business details saved.')
+    } catch (saveError) {
+      setError(getApiErrorMessage(saveError, 'Could not save business'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!business && !error) {
+    return <p className="text-sm text-theo-muted">Loading business…</p>
+  }
+
   return (
-    <div className="space-y-6">
+    <form className="space-y-6" onSubmit={save}>
       <h1 className="text-2xl font-bold text-theo">Business Settings</h1>
-      <Notice>
-        Preview only — business details cannot be saved yet. Business database storage is
-        not configured.
-      </Notice>
+      <Notice>These details belong to your tenant and are stored in MongoDB.</Notice>
+      {error ? <p className="text-sm text-red-500">{error}</p> : null}
+      {status ? <p className="text-sm text-emerald-600">{status}</p> : null}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Business information</h2>
-        <Input placeholder="Business name (preview)" />
-        <Input placeholder="Business email (preview)" type="email" />
-        <Input placeholder="Business phone (preview)" />
-        <Input placeholder="Business address (preview)" />
+        <Input name="name" placeholder="Business name" defaultValue={business?.name} required />
+        <Input
+          name="contactEmail"
+          placeholder="Business email"
+          type="email"
+          defaultValue={business?.contactEmail}
+        />
+        <Input name="phone" placeholder="Business phone" defaultValue={business?.phone} />
+        <Input name="location" placeholder="Business address" defaultValue={business?.location} />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Operating hours</h2>
-        <p className="text-xs text-theo-muted">
-          Preview only — hours are not applied to calls or bookings.
-        </p>
-        <Input placeholder="Days and opening hours (preview)" />
+        <Input name="hours" placeholder="Days and opening hours" defaultValue={business?.hours} />
       </section>
 
-      <Button variant="bar">Save Changes (Preview)</Button>
-
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Notification preferences</h2>
-        <p className="text-xs text-theo-muted">Preview only — no notifications will be sent.</p>
-        <label className="flex items-center justify-between py-2 text-sm">
-          Email notifications
-          <input type="checkbox" className="h-4 w-4 accent-theo" defaultChecked />
-        </label>
-        <label className="flex items-center justify-between py-2 text-sm">
-          Conversation summaries
-          <input type="checkbox" className="h-4 w-4 accent-theo" defaultChecked />
-        </label>
-      </section>
-
-      <section>
-        <h2 className="text-sm font-semibold">Integrations — Coming Soon</h2>
-        <p className="mt-1 text-xs text-theo-muted">
-          Phone, calendar and email integrations are not connected.
-        </p>
-      </section>
-    </div>
+      <Button variant="bar" type="submit" disabled={saving}>
+        {saving ? 'Saving…' : 'Save Changes'}
+      </Button>
+    </form>
   )
 }

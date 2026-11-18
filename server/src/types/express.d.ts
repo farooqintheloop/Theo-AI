@@ -1,3 +1,5 @@
+import type { BusinessDocument } from '../models/Business.js'
+
 export {}
 
 declare global {
@@ -7,6 +9,10 @@ declare global {
         userId: string
         businessId: string | null
         role: 'owner'
+      }
+      tenant?: {
+        businessId: string
+        business: BusinessDocument
       }
     }
   }

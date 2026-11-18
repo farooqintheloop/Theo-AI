@@ -2,59 +2,14 @@ import type { Request, Response } from 'express'
 import { env } from '../config/env.js'
 import { User } from '../models/User.js'
 import { hashPassword, verifyPassword } from '../services/passwordService.js'
-import {
-  hashRefreshToken,
-  signAccessToken,
-  signRefreshToken,
-  verifyRefreshToken,
-} from '../services/tokenService.js'
-import {
-  REFRESH_COOKIE,
-  clearAuthCookies,
-  setAuthCookies,
-} from '../utils/cookies.js'
+import { issueSession, persistRefreshToken, publicUser } from '../services/sessionService.js'
+import { hashRefreshToken, verifyRefreshToken } from '../services/tokenService.js'
+import { REFRESH_COOKIE, clearAuthCookies } from '../utils/cookies.js'
 import { AppError } from '../utils/AppError.js'
 import { createRandomToken, hashToken } from '../utils/tokens.js'
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000
 const RESET_TTL_MS = 60 * 60 * 1000
-
-function publicUser(user: {
-  _id: { toString(): string }
-  email: string
-  emailVerified: boolean
-  role: 'owner'
-  businessId?: { toString(): string } | null
-}) {
-  return {
-    id: user._id.toString(),
-    email: user.email,
-    emailVerified: user.emailVerified,
-    role: user.role,
-    businessId: user.businessId ? user.businessId.toString() : null,
-  }
-}
-
-function issueSession(
-  res: Response,
-  user: {
-    _id: { toString(): string }
-    email: string
-    emailVerified: boolean
-    role: 'owner'
-    businessId?: { toString(): string } | null
-  },
-) {
-  const payload = {
-    sub: user._id.toString(),
-    role: user.role,
-    businessId: user.businessId ? user.businessId.toString() : null,
-  }
-  const accessToken = signAccessToken(payload)
-  const refreshToken = signRefreshToken(user._id.toString())
-  setAuthCookies(res, accessToken, refreshToken)
-  return { accessToken, refreshToken }
-}
 
 function logDevToken(kind: 'verify' | 'reset', email: string, token: string) {
   if (env.NODE_ENV === 'production') return
@@ -107,8 +62,7 @@ export async function login(req: Request, res: Response) {
   }
 
   const { refreshToken } = issueSession(res, user)
-  user.refreshTokenHash = hashRefreshToken(refreshToken)
-  await user.save()
+  await persistRefreshToken(user, refreshToken)
 
   res.json({ user: publicUser(user) })
 }
@@ -146,8 +100,7 @@ export async function refresh(req: Request, res: Response) {
   }
 
   const { refreshToken } = issueSession(res, user)
-  user.refreshTokenHash = hashRefreshToken(refreshToken)
-  await user.save()
+  await persistRefreshToken(user, refreshToken)
 
   res.json({ user: publicUser(user) })
 }
