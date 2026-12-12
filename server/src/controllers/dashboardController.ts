@@ -6,23 +6,35 @@ import { Enquiry } from '../models/Enquiry.js'
 import { KnowledgeItem } from '../models/KnowledgeItem.js'
 import { Message } from '../models/Message.js'
 import { AppError } from '../utils/AppError.js'
-import { frontendOrigins } from '../config/env.js'
+import { embedSnippet } from '../config/env.js'
 
 export async function getDashboard(req: Request, res: Response) {
   const businessId = req.tenant!.businessId
   const business = req.tenant!.business
-  const [conversationCount, enquiryCount, handledEnquiryCount, knowledgeCount, employee, conversations, enquiries] =
-    await Promise.all([
+  const [
+    conversationCount,
+    enquiryCount,
+    handledEnquiryCount,
+    knowledgeCount,
+    bookingRequestCount,
+    newEnquiryCount,
+    messageCount,
+    employee,
+    conversations,
+    enquiries,
+  ] = await Promise.all([
       Conversation.countDocuments({ businessId }),
       Enquiry.countDocuments({ businessId }),
       Enquiry.countDocuments({ businessId, status: 'handled' }),
       KnowledgeItem.countDocuments({ businessId }),
+      Enquiry.countDocuments({ businessId, type: 'booking request' }),
+      Enquiry.countDocuments({ businessId, status: 'new' }),
+      Message.countDocuments({ businessId }),
       AiEmployee.findOne({ businessId }),
       Conversation.find({ businessId }).sort({ lastMessageAt: -1 }).limit(8),
       Enquiry.find({ businessId }).sort({ createdAt: -1 }).limit(8),
     ])
 
-  const origin = frontendOrigins[0] ?? 'https://theo-ai-ivory.vercel.app'
   res.json({
     business: business.toJSON(),
     employee: employee?.toJSON() ?? null,
@@ -31,8 +43,11 @@ export async function getDashboard(req: Request, res: Response) {
       enquiryCount,
       handledEnquiryCount,
       knowledgeCount,
+      bookingRequestCount,
+      newEnquiryCount,
+      messageCount,
     },
-    embedSnippet: `<script src="${origin}/widget.js" data-theo-key="${business.publicKey}" async></script>`,
+    embedSnippet: embedSnippet(business.publicKey),
     recentConversations: conversations.map((item) => item.toJSON()),
     recentEnquiries: enquiries.map((item) => item.toJSON()),
   })

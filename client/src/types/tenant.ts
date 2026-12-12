@@ -45,6 +45,26 @@ export type Conversation = {
   lastMessageAt: string
 }
 
+export type ConversationMessage = {
+  id: string
+  role: 'customer' | 'assistant'
+  content: string
+  createdAt: string
+}
+
+export type AnalyticsSummary = {
+  conversationCount: number
+  messageCount: number
+  customerMessageCount: number
+  enquiryCount: number
+  bookingRequestCount: number
+  handledEnquiryCount: number
+  newEnquiryCount: number
+  messagesToday: number
+  conversationsLast7Days: { date: string; count: number }[]
+  enquiriesLast7Days: { date: string; count: number }[]
+}
+
 export type Enquiry = {
   id: string
   customerName: string
@@ -63,6 +83,9 @@ export type DashboardData = {
     enquiryCount: number
     handledEnquiryCount: number
     knowledgeCount: number
+    bookingRequestCount?: number
+    newEnquiryCount?: number
+    messageCount?: number
   }
   embedSnippet: string
   recentConversations: Conversation[]

@@ -7,12 +7,7 @@ import { User } from '../models/User.js'
 import { employeeDefaults, starterKnowledge } from '../services/onboardingDefaults.js'
 import { issueSession, persistRefreshToken, publicUser } from '../services/sessionService.js'
 import { AppError } from '../utils/AppError.js'
-import { frontendOrigins } from '../config/env.js'
-
-function embedSnippet(publicKey: string) {
-  const origin = frontendOrigins[0] ?? 'https://theo-ai-ivory.vercel.app'
-  return `<script src="${origin}/widget.js" data-theo-key="${publicKey}" async></script>`
-}
+import { embedSnippet } from '../config/env.js'
 
 function serializeBusiness(business: { toJSON: () => Record<string, unknown>; publicKey: string }) {
   const json = business.toJSON() as Record<string, unknown>

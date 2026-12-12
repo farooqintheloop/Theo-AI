@@ -1,11 +1,12 @@
-import { Bell, CheckCircle2, Phone } from 'lucide-react'
+import { Bell, CheckCircle2, Copy, MessageSquare, Phone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { ChatWidget } from '@/components/widget/ChatWidget'
 import { useAuth } from '@/hooks/useAuth'
 import { getApiErrorMessage } from '@/services/http'
 import { tenantApi } from '@/services/tenant'
-import type { DashboardData } from '@/types/tenant'
+import type { AnalyticsSummary, DashboardData } from '@/types/tenant'
 
 function formatDay(date = new Date()) {
   return date.toLocaleDateString(undefined, {
@@ -18,18 +19,26 @@ function formatDay(date = new Date()) {
 export function DashboardPage() {
   const { user } = useAuth()
   const [data, setData] = useState<DashboardData | null>(null)
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    tenantApi
-      .dashboard()
-      .then((response) => setData(response.data))
+    Promise.all([tenantApi.dashboard(), tenantApi.analytics()])
+      .then(([dashboard, summary]) => {
+        setData(dashboard.data)
+        setAnalytics(summary.data)
+      })
       .catch((loadError) => setError(getApiErrorMessage(loadError, 'Could not load dashboard')))
   }, [])
 
   const greetingName = data?.business.name ?? user?.email ?? 'there'
   const employee = data?.employee
   const inactive = data?.business.subscriptionStatus !== 'active'
+  const maxDay = Math.max(
+    1,
+    ...(analytics?.conversationsLast7Days.map((item) => item.count) ?? [1]),
+  )
 
   return (
     <div className="space-y-5">
@@ -50,22 +59,48 @@ export function DashboardPage() {
       {error ? <p className="text-sm text-red-500">{error}</p> : null}
       {inactive ? (
         <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Service is off until the Basic subscription is active.
+          Service is off until the Basic subscription is active. The widget will not answer.
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <Phone className="h-4 w-4 text-theo-muted" />
-          <p className="mt-6 text-3xl font-bold">{data?.stats.conversationCount ?? '—'}</p>
+          <p className="mt-6 text-3xl font-bold">{analytics?.conversationCount ?? data?.stats.conversationCount ?? '—'}</p>
           <p className="text-sm text-theo-muted">Conversations</p>
         </div>
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <CheckCircle2 className="h-4 w-4 text-theo-muted" />
-          <p className="mt-6 text-3xl font-bold">{data?.stats.enquiryCount ?? '—'}</p>
+          <p className="mt-6 text-3xl font-bold">{analytics?.enquiryCount ?? data?.stats.enquiryCount ?? '—'}</p>
           <p className="text-sm text-theo-muted">Enquiries</p>
         </div>
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <MessageSquare className="h-4 w-4 text-theo-muted" />
+          <p className="mt-6 text-3xl font-bold">{analytics?.messagesToday ?? '—'}</p>
+          <p className="text-sm text-theo-muted">Messages today</p>
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <CheckCircle2 className="h-4 w-4 text-theo-muted" />
+          <p className="mt-6 text-3xl font-bold">{analytics?.bookingRequestCount ?? data?.stats.bookingRequestCount ?? '—'}</p>
+          <p className="text-sm text-theo-muted">Booking requests</p>
+        </div>
       </div>
+
+      <section className="rounded-2xl bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-semibold">Conversations last 7 days</h2>
+        <div className="mt-4 flex h-24 items-end gap-2">
+          {(analytics?.conversationsLast7Days ?? []).map((item) => (
+            <div key={item.date} className="flex flex-1 flex-col items-center gap-1">
+              <div
+                className="w-full rounded-t-md bg-theo/80"
+                style={{ height: `${Math.max(8, (item.count / maxDay) * 100)}%` }}
+                title={`${item.date}: ${item.count}`}
+              />
+              <span className="text-[10px] text-theo-muted">{item.date.slice(5)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <Link to="/employee">
         <Button variant="bar">Manage AI Staff</Button>
@@ -100,21 +135,42 @@ export function DashboardPage() {
 
       <section className="overflow-hidden rounded-2xl bg-theo p-5 text-white shadow-sm">
         <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-white/70">
-          Current Plan
+          Website widget
         </p>
-        <div className="mt-1 flex items-center justify-between">
-          <p className="text-xl font-bold capitalize">{data?.business.plan ?? 'basic'}</p>
-        </div>
         <p className="mt-2 text-sm text-white/80">
-          {data?.stats.knowledgeCount ?? 0} knowledge items · {data?.stats.handledEnquiryCount ?? 0}{' '}
-          handled enquiries
+          Paste this script on your hotel or restaurant site. Visitors chat without logging in.
         </p>
         {data?.embedSnippet ? (
           <pre className="mt-3 overflow-x-auto rounded-xl bg-black/20 p-3 text-[10px] whitespace-pre-wrap">
             {data.embedSnippet}
           </pre>
         ) : null}
+        <button
+          type="button"
+          className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-2 text-xs font-semibold"
+          onClick={() => {
+            if (!data?.embedSnippet) return
+            void navigator.clipboard.writeText(data.embedSnippet).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            })
+          }}
+        >
+          <Copy className="h-3.5 w-3.5" />
+          {copied ? 'Copied' : 'Copy snippet'}
+        </button>
       </section>
+
+      {data?.business.publicKey ? (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold">Widget preview</h2>
+          <ChatWidget
+            publicKey={data.business.publicKey}
+            employeeName={employee?.name}
+            hotelName={data.business.name}
+          />
+        </section>
+      ) : null}
 
       <section className="rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="text-sm font-semibold">Recent Activity</h2>

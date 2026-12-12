@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test'
 import mongoose from 'mongoose'
 import { env } from '../config/env.js'
 import { app } from '../app.js'
+import { Business } from '../models/Business.js'
 import { KnowledgeItem } from '../models/KnowledgeItem.js'
 
 const password = 'Password1!'
@@ -159,4 +160,72 @@ test('rejects tenant routes without a session or before onboarding', async () =>
   const cookie = await registerAndLogin(`needs-onboarding-${Date.now()}@theo.test`)
   const dashboard = await api('/api/dashboard', { headers: { Cookie: cookie } })
   assert.equal(dashboard.response.status, 403)
+})
+
+test('public chat stores history, captures a booking enquiry, and stays tenant-scoped', async () => {
+  const cookie = await registerAndLogin(`widget-${Date.now()}@theo.test`)
+  const onboarded = await onboard(cookie, 'Widget Inn')
+  assert.equal(onboarded.response.status, 201, JSON.stringify(onboarded.body))
+  const session = cookieHeader(onboarded.cookies) || cookie
+  const publicKey = onboarded.body.business.publicKey as string
+  const visitorId = `visitor_${Date.now()}`
+
+  const first = await api('/api/public/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      publicKey,
+      visitorId,
+      message: 'What are your check-in times?',
+    }),
+  })
+  assert.equal(first.response.status, 200, JSON.stringify(first.body))
+  const conversationId = first.body.conversationId as string
+
+  const booking = await api('/api/public/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      publicKey,
+      visitorId,
+      conversationId,
+      message: 'I want to book a room. My name is Alex Guest, email alex@example.com, this Friday.',
+    }),
+  })
+  assert.equal(booking.response.status, 200, JSON.stringify(booking.body))
+  assert.equal(booking.body.enquiryCaptured, true)
+
+  const history = await api(`/api/conversations/${conversationId}`, {
+    headers: { Cookie: session },
+  })
+  assert.equal(history.response.status, 200)
+  assert.ok(history.body.messages.length >= 4)
+
+  const analytics = await api('/api/analytics/summary', { headers: { Cookie: session } })
+  assert.equal(analytics.response.status, 200)
+  assert.ok(analytics.body.conversationCount >= 1)
+  assert.ok(analytics.body.bookingRequestCount >= 1)
+
+  const otherLogin = await registerAndLogin(`other-widget-${Date.now()}@theo.test`)
+  const otherOnboard = await onboard(otherLogin, 'Other Hotel')
+  const otherCookie = cookieHeader(otherOnboard.cookies) || otherLogin
+  const stolen = await api(`/api/conversations/${conversationId}`, {
+    headers: { Cookie: otherCookie },
+  })
+  assert.equal(stolen.response.status, 404)
+})
+
+test('inactive subscription stops the widget from answering', async () => {
+  const cookie = await registerAndLogin(`inactive-${Date.now()}@theo.test`)
+  const onboarded = await onboard(cookie, 'Paused Inn')
+  const publicKey = onboarded.body.business.publicKey as string
+  await Business.updateOne({ publicKey }, { $set: { subscriptionStatus: 'canceled' } })
+  const chat = await api('/api/public/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      publicKey,
+      visitorId: `visitor_${Date.now()}`,
+      message: 'Hello?',
+    }),
+  })
+  assert.equal(chat.response.status, 403)
+  assert.equal(chat.body.code, 'WIDGET_INACTIVE')
 })

@@ -7,3 +7,11 @@ export const authRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many attempts, try again later', code: 'RATE_LIMIT' },
 })
+
+export const publicChatRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 80,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many chat messages, try again later', code: 'RATE_LIMIT' },
+})

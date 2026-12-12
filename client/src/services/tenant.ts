@@ -1,7 +1,9 @@
 import { api } from '@/services/http'
 import type {
   Business,
+  AnalyticsSummary,
   Conversation,
+  ConversationMessage,
   DashboardData,
   Employee,
   Enquiry,
@@ -55,7 +57,12 @@ export const tenantApi = {
     })
   },
   conversation(id: string) {
-    return api.get(`/conversations/${id}`)
+    return api.get<{ conversation: Conversation; messages: ConversationMessage[] }>(
+      `/conversations/${id}`,
+    )
+  },
+  analytics() {
+    return api.get<AnalyticsSummary>('/analytics/summary')
   },
   enquiries() {
     return api.get<{ enquiries: Enquiry[] }>('/enquiries')

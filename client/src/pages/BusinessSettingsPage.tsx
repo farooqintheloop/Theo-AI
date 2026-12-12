@@ -71,6 +71,20 @@ export function BusinessSettingsPage() {
         <Input name="hours" placeholder="Days and opening hours" defaultValue={business?.hours} />
       </section>
 
+      <section className="space-y-2 rounded-2xl bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-semibold">Embeddable chat widget</h2>
+        <p className="text-xs text-theo-muted">
+          One-line script for your website. Stripe webhooks at{' '}
+          <code>/api/webhooks/stripe</code> update subscription status; an inactive plan stops the
+          widget from answering.
+        </p>
+        {business?.embedSnippet ? (
+          <pre className="overflow-x-auto rounded-xl bg-[#f4f2f7] p-3 text-[11px] whitespace-pre-wrap">
+            {business.embedSnippet}
+          </pre>
+        ) : null}
+      </section>
+
       <Button variant="bar" type="submit" disabled={saving}>
         {saving ? 'Saving…' : 'Save Changes'}
       </Button>

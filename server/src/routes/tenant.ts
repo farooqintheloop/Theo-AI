@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { getAnalyticsSummary } from '../controllers/analyticsController.js'
 import {
   getConversation,
   getDashboard,
@@ -51,6 +52,7 @@ tenantRouter.put(
 tenantRouter.delete('/knowledge/:id', asyncHandler(deleteKnowledge))
 
 tenantRouter.get('/dashboard', asyncHandler(getDashboard))
+tenantRouter.get('/analytics/summary', asyncHandler(getAnalyticsSummary))
 tenantRouter.get('/conversations', asyncHandler(listConversations))
 tenantRouter.get('/conversations/:id', asyncHandler(getConversation))
 tenantRouter.get('/enquiries', asyncHandler(listEnquiries))
