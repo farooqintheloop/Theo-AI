@@ -70,4 +70,15 @@ export const tenantApi = {
   updateEnquiry(id: string, status: Enquiry['status']) {
     return api.put<{ enquiry: Enquiry }>(`/enquiries/${id}`, { status })
   },
+  createCheckout() {
+    return api.post<{ url: string }>('/billing/checkout')
+  },
+  createPortal() {
+    return api.post<{ url: string }>('/billing/portal')
+  },
+  syncCheckout(sessionId: string) {
+    return api.post<{ business: Business; synced: boolean; reason?: string }>('/billing/sync', {
+      sessionId,
+    })
+  },
 }

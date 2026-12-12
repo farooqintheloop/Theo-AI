@@ -9,6 +9,7 @@ import { KnowledgeItem } from '../models/KnowledgeItem.js'
 import { Message } from '../models/Message.js'
 import { generateAssistantReply } from '../services/ai/chatService.js'
 import type { CapturedEnquiry } from '../services/enquiryCapture.js'
+import { isPaidAccess } from '../services/billingAccess.js'
 import { AppError } from '../utils/AppError.js'
 
 function startOfUtcDay(date = new Date()) {
@@ -24,7 +25,7 @@ async function resolvePublicBusiness(publicKey: string) {
 }
 
 function subscriptionAllowsChat(status: string) {
-  return status === 'active'
+  return isPaidAccess(status)
 }
 
 async function loadConversation(params: {

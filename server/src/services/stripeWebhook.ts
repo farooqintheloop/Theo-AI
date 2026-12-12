@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isValidObjectId } from 'mongoose'
 import { Business } from '../models/Business.js'
 import { WebhookEvent } from '../models/WebhookEvent.js'
+import { isPaidAccess } from './billingAccess.js'
 
 export type StripeLikeEvent = {
   id: string
@@ -38,17 +40,51 @@ export function mapStripeSubscriptionStatus(status: string | undefined) {
   return 'inactive' as const
 }
 
+export function checkoutUnlocksService(object: Record<string, unknown>) {
+  const mode = asString(object.mode)
+  const paymentStatus = asString(object.payment_status)
+  const status = asString(object.status)
+  if (mode && mode !== 'subscription') return false
+  if (paymentStatus && paymentStatus !== 'paid' && paymentStatus !== 'no_payment_required') {
+    return false
+  }
+  return status === 'complete' || paymentStatus === 'paid'
+}
+
 function asString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : ''
 }
 
 function businessIdFromObject(object: Record<string, unknown>) {
   const metadata = (object.metadata ?? {}) as Record<string, unknown>
-  return (
-    asString(object.client_reference_id) ||
-    asString(metadata.businessId) ||
-    asString(object.businessId)
-  )
+  return asString(object.client_reference_id) || asString(metadata.businessId)
+}
+
+export async function applyPaidEntitlement(params: {
+  businessId: string
+  customerId?: string
+  subscriptionStatus: 'inactive' | 'active' | 'past_due' | 'canceled'
+}) {
+  if (!isValidObjectId(params.businessId)) return null
+  const business = await Business.findById(params.businessId)
+  if (!business) return null
+
+  if (params.customerId) {
+    const taken = await Business.findOne({
+      stripeCustomerId: params.customerId,
+      _id: { $ne: business._id },
+    })
+    if (taken) return null
+    if (!business.stripeCustomerId) {
+      business.stripeCustomerId = params.customerId
+    } else if (business.stripeCustomerId !== params.customerId) {
+      return null
+    }
+  }
+
+  business.subscriptionStatus = params.subscriptionStatus
+  await business.save()
+  return business
 }
 
 export async function applyStripeEvent(event: StripeLikeEvent) {
@@ -61,31 +97,34 @@ export async function applyStripeEvent(event: StripeLikeEvent) {
   const customerId = asString(object.customer)
   const businessId = businessIdFromObject(object)
 
-  let business = businessId
-    ? await Business.findById(businessId)
-    : customerId
-      ? await Business.findOne({ stripeCustomerId: customerId })
-      : null
+  let business = businessId && isValidObjectId(businessId) ? await Business.findById(businessId) : null
+  if (!business && customerId) {
+    business = await Business.findOne({ stripeCustomerId: customerId })
+  }
 
-  let subscriptionStatus: string | null = null
+  let subscriptionStatus: 'inactive' | 'active' | 'past_due' | 'canceled' | null = null
 
   if (event.type === 'checkout.session.completed') {
-    subscriptionStatus = 'active'
+    if (checkoutUnlocksService(object) && business) {
+      subscriptionStatus = 'active'
+    }
   } else if (event.type === 'customer.subscription.updated') {
     subscriptionStatus = mapStripeSubscriptionStatus(asString(object.status))
   } else if (event.type === 'customer.subscription.deleted') {
     subscriptionStatus = 'canceled'
   } else if (event.type === 'invoice.payment_failed') {
     subscriptionStatus = 'past_due'
-    if (!business && customerId) {
-      business = await Business.findOne({ stripeCustomerId: customerId })
-    }
   }
 
   if (business && subscriptionStatus) {
-    business.subscriptionStatus = subscriptionStatus as typeof business.subscriptionStatus
-    if (customerId) business.stripeCustomerId = customerId
-    await business.save()
+    const updated = await applyPaidEntitlement({
+      businessId: String(business._id),
+      customerId: customerId || undefined,
+      subscriptionStatus,
+    })
+    if (!updated) {
+      business = null
+    }
   }
 
   try {
@@ -103,5 +142,10 @@ export async function applyStripeEvent(event: StripeLikeEvent) {
     throw error
   }
 
-  return { duplicate: false as const, subscriptionStatus, businessId: business ? String(business._id) : null }
+  return {
+    duplicate: false as const,
+    subscriptionStatus,
+    businessId: business ? String(business._id) : null,
+    paid: business ? isPaidAccess(business.subscriptionStatus) : false,
+  }
 }

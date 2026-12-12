@@ -168,6 +168,7 @@ test('public chat stores history, captures a booking enquiry, and stays tenant-s
   assert.equal(onboarded.response.status, 201, JSON.stringify(onboarded.body))
   const session = cookieHeader(onboarded.cookies) || cookie
   const publicKey = onboarded.body.business.publicKey as string
+  await Business.updateOne({ publicKey }, { $set: { subscriptionStatus: 'active' } })
   const visitorId = `visitor_${Date.now()}`
 
   const first = await api('/api/public/chat', {
@@ -211,6 +212,22 @@ test('public chat stores history, captures a booking enquiry, and stays tenant-s
     headers: { Cookie: otherCookie },
   })
   assert.equal(stolen.response.status, 404)
+})
+
+test('new businesses cannot use the widget until Stripe marks them paid', async () => {
+  const cookie = await registerAndLogin(`unpaid-${Date.now()}@theo.test`)
+  const onboarded = await onboard(cookie, 'Unpaid Inn')
+  assert.equal(onboarded.body.business.subscriptionStatus, 'inactive')
+  const chat = await api('/api/public/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      publicKey: onboarded.body.business.publicKey,
+      visitorId: `visitor_${Date.now()}`,
+      message: 'Hello?',
+    }),
+  })
+  assert.equal(chat.response.status, 403)
+  assert.equal(chat.body.code, 'WIDGET_INACTIVE')
 })
 
 test('inactive subscription stops the widget from answering', async () => {

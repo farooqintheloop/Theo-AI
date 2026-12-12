@@ -15,7 +15,7 @@ const businessSchema = new Schema(
     subscriptionStatus: {
       type: String,
       enum: ['inactive', 'active', 'past_due', 'canceled'] as const,
-      default: 'active',
+      default: 'inactive',
     },
     stripeCustomerId: { type: String, default: null },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -25,6 +25,7 @@ const businessSchema = new Schema(
 
 businessSchema.index({ publicKey: 1 }, { unique: true })
 businessSchema.index({ ownerId: 1 })
+businessSchema.index({ stripeCustomerId: 1 }, { unique: true, sparse: true })
 
 businessSchema.set('toJSON', {
   transform(_doc, ret: Record<string, unknown>) {

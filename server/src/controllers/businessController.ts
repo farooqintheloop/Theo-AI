@@ -49,7 +49,7 @@ export async function createBusiness(req: Request, res: Response) {
     websiteUrl: body.websiteUrl,
     publicKey,
     plan: 'basic',
-    subscriptionStatus: 'active',
+    subscriptionStatus: 'inactive',
     ownerId: user._id,
   })
 

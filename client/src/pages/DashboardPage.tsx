@@ -22,6 +22,7 @@ export function DashboardPage() {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [billingBusy, setBillingBusy] = useState(false)
 
   useEffect(() => {
     Promise.all([tenantApi.dashboard(), tenantApi.analytics()])
@@ -59,9 +60,55 @@ export function DashboardPage() {
       {error ? <p className="text-sm text-red-500">{error}</p> : null}
       {inactive ? (
         <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Service is off until the Basic subscription is active. The widget will not answer.
+          Service is off until the Basic subscription is paid. The widget will not answer.
         </p>
-      ) : null}
+      ) : (
+        <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Basic plan is active. Visitors can chat with your receptionist.
+        </p>
+      )}
+
+      <div className="flex flex-col gap-2">
+        {inactive ? (
+          <Button
+            variant="bar"
+            disabled={billingBusy}
+            onClick={() => {
+              setBillingBusy(true)
+              tenantApi
+                .createCheckout()
+                .then((response) => {
+                  window.location.href = response.data.url
+                })
+                .catch((billingError) => {
+                  setError(getApiErrorMessage(billingError, 'Could not start checkout'))
+                  setBillingBusy(false)
+                })
+            }}
+          >
+            {billingBusy ? 'Opening Stripe…' : 'Subscribe to Basic'}
+          </Button>
+        ) : (
+          <Button
+            variant="bar"
+            disabled={billingBusy}
+            onClick={() => {
+              setBillingBusy(true)
+              tenantApi
+                .createPortal()
+                .then((response) => {
+                  window.location.href = response.data.url
+                })
+                .catch((billingError) => {
+                  setError(getApiErrorMessage(billingError, 'Could not open billing portal'))
+                  setBillingBusy(false)
+                })
+            }}
+          >
+            {billingBusy ? 'Opening Stripe…' : 'Manage billing'}
+          </Button>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-white p-4 shadow-sm">

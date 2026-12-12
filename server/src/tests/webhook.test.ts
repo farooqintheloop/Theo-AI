@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { mapStripeSubscriptionStatus, verifyStripeSignature } from '../services/stripeWebhook.js'
+import {
+  checkoutUnlocksService,
+  mapStripeSubscriptionStatus,
+  verifyStripeSignature,
+} from '../services/stripeWebhook.js'
 
 function sign(payload: string, secret: string, timestamp = Math.floor(Date.now() / 1000)) {
   const signature = createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex')
@@ -16,6 +20,21 @@ test('verifyStripeSignature accepts a valid header', () => {
 test('verifyStripeSignature rejects a tampered payload', () => {
   const { header } = sign('{"id":"evt_1"}', 'whsec_test')
   assert.equal(verifyStripeSignature(Buffer.from('{"id":"evt_2"}'), header, 'whsec_test'), false)
+})
+
+test('checkoutUnlocksService requires a completed paid subscription checkout', () => {
+  assert.equal(
+    checkoutUnlocksService({ mode: 'subscription', payment_status: 'paid', status: 'complete' }),
+    true,
+  )
+  assert.equal(
+    checkoutUnlocksService({ mode: 'subscription', payment_status: 'unpaid', status: 'open' }),
+    false,
+  )
+  assert.equal(
+    checkoutUnlocksService({ mode: 'setup', payment_status: 'paid', status: 'complete' }),
+    false,
+  )
 })
 
 test('mapStripeSubscriptionStatus covers Stripe statuses', () => {

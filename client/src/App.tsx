@@ -17,6 +17,8 @@ import { PrivacyPage } from '@/pages/PrivacyPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { TermsPage } from '@/pages/TermsPage'
+import { BillingCancelPage } from '@/pages/BillingCancelPage'
+import { BillingSuccessPage } from '@/pages/BillingSuccessPage'
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage'
 
 export default function App() {
@@ -38,6 +40,8 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/billing/success" element={<BillingSuccessPage />} />
+          <Route path="/billing/cancel" element={<BillingCancelPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/train" element={<KnowledgeTrainingPage />} />
           <Route path="/work" element={<ConversationsPage />} />

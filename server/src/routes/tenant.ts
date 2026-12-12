@@ -15,9 +15,16 @@ import {
   listKnowledge,
   updateKnowledge,
 } from '../controllers/knowledgeController.js'
+import {
+  createCheckoutSession,
+  createPortalSession,
+  syncCheckoutSession,
+} from '../controllers/billingController.js'
 import { requireAuth } from '../middleware/auth.js'
+import { billingRateLimiter } from '../middleware/rateLimit.js'
 import { requireTenant, stripClientTenantIds } from '../middleware/tenant.js'
 import { validateBody } from '../middleware/validate.js'
+import { syncCheckoutSchema } from '../validators/billing.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import {
   knowledgeSchema,
@@ -60,4 +67,13 @@ tenantRouter.put(
   '/enquiries/:id',
   validateBody(updateEnquirySchema),
   asyncHandler(updateEnquiry),
+)
+
+tenantRouter.post('/billing/checkout', billingRateLimiter, asyncHandler(createCheckoutSession))
+tenantRouter.post('/billing/portal', billingRateLimiter, asyncHandler(createPortalSession))
+tenantRouter.post(
+  '/billing/sync',
+  billingRateLimiter,
+  validateBody(syncCheckoutSchema),
+  asyncHandler(syncCheckoutSession),
 )
