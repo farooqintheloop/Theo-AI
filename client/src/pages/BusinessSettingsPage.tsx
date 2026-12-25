@@ -1,16 +1,22 @@
+import { Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Notice } from '@/components/ui/Notice'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useAuth } from '@/hooks/useAuth'
 import { getApiErrorMessage } from '@/services/http'
 import { tenantApi } from '@/services/tenant'
 import type { Business } from '@/types/tenant'
 
 export function BusinessSettingsPage() {
+  const { logout } = useAuth()
+  const navigate = useNavigate()
   const [business, setBusiness] = useState<Business | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
 
   useEffect(() => {
     tenantApi
@@ -88,6 +94,35 @@ export function BusinessSettingsPage() {
       <Button variant="bar" type="submit" disabled={saving}>
         {saving ? 'Saving…' : 'Save Changes'}
       </Button>
+
+      <section className="space-y-3 border-t border-zinc-200 pt-6">
+        <h2 className="text-sm font-semibold">Account</h2>
+        <Button
+          type="button"
+          variant="secondary"
+          className="rounded-xl"
+          disabled={loggingOut}
+          onClick={() => {
+            setLoggingOut(true)
+            void logout()
+              .then(() => navigate('/login'))
+              .finally(() => setLoggingOut(false))
+          }}
+        >
+          {loggingOut ? 'Logging out…' : 'Log out'}
+        </Button>
+        <Button
+          type="button"
+          variant="bar"
+          disabled
+          className="gap-2 opacity-60"
+          title="Change password is not available yet"
+        >
+          <Lock className="h-4 w-4" />
+          Change password
+        </Button>
+        <p className="text-xs text-theo-muted">Change password is locked for now.</p>
+      </section>
     </form>
   )
 }

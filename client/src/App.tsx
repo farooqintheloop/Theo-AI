@@ -12,6 +12,7 @@ import { ConversationsPage } from '@/pages/ConversationsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { KnowledgeTrainingPage } from '@/pages/KnowledgeTrainingPage'
+import { LandingPage } from '@/pages/LandingPage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -28,8 +29,8 @@ export default function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/" element={<LandingPage />} />
       <Route element={<GuestRoute />}>
-        <Route path="/" element={<AuthPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

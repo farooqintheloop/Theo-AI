@@ -1,18 +1,11 @@
 import { Navigate, Outlet } from 'react-router-dom'
+import { LandingPage } from '@/pages/LandingPage'
 import { useAuth } from '@/hooks/useAuth'
-
-function AuthLoading() {
-  return (
-    <div className="flex min-h-svh items-center justify-center bg-[#f4f2f7] text-sm text-theo-muted">
-      Checking session…
-    </div>
-  )
-}
 
 export function ProtectedRoute() {
   const { user, loading } = useAuth()
 
-  if (loading) return <AuthLoading />
+  if (loading) return <LandingPage />
   if (!user) return <Navigate to="/login" replace />
   if (!user.onboardingComplete) return <Navigate to="/onboarding" replace />
 
@@ -22,7 +15,7 @@ export function ProtectedRoute() {
 export function GuestRoute() {
   const { user, loading } = useAuth()
 
-  if (loading) return <AuthLoading />
+  if (loading) return <Outlet />
   if (user?.onboardingComplete) return <Navigate to="/dashboard" replace />
   if (user) return <Navigate to="/onboarding" replace />
 
@@ -32,7 +25,7 @@ export function GuestRoute() {
 export function OnboardingRoute() {
   const { user, loading } = useAuth()
 
-  if (loading) return <AuthLoading />
+  if (loading) return <LandingPage />
   if (!user) return <Navigate to="/login" replace />
   if (user.onboardingComplete) return <Navigate to="/dashboard" replace />
 
